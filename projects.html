@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="HOM’s evolving survey of projects and initiatives connecting water, research, art and public engagement.">
+  <title>Projects &amp; initiatives · HOM</title>
+  <!--
+    HOM · Projects & initiatives
+    A portable, single-file catalogue. No build step, API key or external library.
+
+    HOSTING & EMBEDDING
+    Upload this file to a public HTTPS host that allows iframe embedding.
+    In PubPub: Media > Apps > iframe > paste its hosted URL. Start with a height
+    of 900 px and full available width; adjust to suit the article.
+
+    DATA
+    CONFIG below selects the existing Projects tab. Google Sheets must remain
+    accessible to anyone with the link. This file does not change its sharing.
+    Data is requested on page load and when a visitor presses Refresh.
+    The Google Visualization feed exposes values, including formatted years,
+    but not cell notes. Date explanations remain available in the source sheet.
+    Add new rows under the existing headers: Num, Title, Abstract, Link,
+    Start year. Empty-title rows are ignored. No project content is hard-coded.
+
+    OPTIONAL QUERY PARAMETERS
+    ?q=ocean&sort=oldest    Initial search and order. Allowed sort values:
+                          sheet, newest, oldest, title.
+    ?embed=1              Hides the introductory header for compact embedding.
+
+    IMPLEMENTATION REFERENCES
+    https://developers.google.com/chart/interactive/docs/spreadsheets
+    https://developers.google.com/chart/interactive/docs/dev/implementing_data_source
+    https://legacy-help.pubpub.org/pub/pub-editor-reference/release/9
+  -->
+  <style>
+    :root {
+      --ink: #243c3e;
+      --muted: #617274;
+      --accent: #23746d;
+      --accent-deep: #185951;
+      --line: #dfe8e5;
+      --wash: #f4f8f6;
+      --paper: #fff;
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { background: var(--paper); scroll-behavior: smooth; }
+    body { margin: 0; color: var(--ink); font: 16px/1.6 var(--sans); }
+    button, input, select { font: inherit; }
+    button, select { cursor: pointer; }
+    a { color: var(--accent-deep); text-underline-offset: .22em; }
+    a:hover { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .catalogue { max-width: 1080px; margin: 0 auto; padding: 36px 40px 24px; }
+    .masthead { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+    .wordmark { color: var(--accent-deep); font-size: 15px; font-weight: 700; letter-spacing: .12em; }
+    .masthead-line { height: 1px; width: 28px; background: #a6c1b8; }
+    .masthead-caption { font-size: 13px; color: var(--muted); }
+    h1 { margin: 0; font: normal clamp(36px, 5.6vw, 53px)/1.1 var(--serif); letter-spacing: -.035em; }
+    .intro { max-width: 650px; margin: 16px 0 29px; color: var(--muted); font-size: 16px; line-height: 1.65; }
+    .toolbar { display: flex; gap: 16px; align-items: center; margin: 0 0 18px; }
+    .search { position: relative; flex: 1 1 240px; min-width: 0; }
+    .search-icon { position: absolute; left: 15px; top: 15px; width: 19px; height: 19px; color: var(--accent); pointer-events: none; }
+    .search input {
+      display: block; width: 100%; height: 49px; border: 1px solid var(--line);
+      border-radius: 5px; padding: 11px 44px 11px 44px;
+      background: var(--wash); color: var(--ink); font-size: 14px;
+      -webkit-appearance: none; appearance: none;
+    }
+    .search input::placeholder { color: #667a77; opacity: 1; }
+    .search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+    .clear-search {
+      position: absolute; right: 5px; top: 5px; width: 39px; height: 39px;
+      display: grid; place-items: center; border: 0; border-radius: 4px;
+      background: transparent; color: var(--muted);
+    }
+    .clear-search:hover { background: #e6efea; }
+    .clear-search svg { width: 16px; height: 16px; }
+    .sort-control { display: flex; gap: 9px; align-items: center; white-space: nowrap; }
+    .sort-control label { color: var(--muted); font-size: 13px; }
+    .sort-control select {
+      color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+      border-radius: 5px; height: 49px; padding: 0 32px 0 12px; font-size: 14px;
+      max-width: 100%;
+    }
+    .results-bar { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .count { margin: 0; font-size: 13px; color: var(--muted); }
+    .year-key { margin: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .project-list { list-style: none; padding: 0; margin: 0; }
+    .project { border-bottom: 1px solid var(--line); }
+    .project article { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 24px; padding: 25px 0 26px; }
+    .project-year { color: var(--accent-deep); font-size: 15px; font-variant-numeric: tabular-nums; line-height: 1.6; padding-top: 3px; }
+    .project-content { min-width: 0; }
+    .project h2 { margin: 0; font: normal 25px/1.24 var(--serif); letter-spacing: -.018em; overflow-wrap: anywhere; }
+    .project-title { color: var(--ink); text-decoration: none; }
+    .project-title:hover { color: var(--accent-deep); text-decoration: underline; text-decoration-thickness: 1px; }
+    .project-abstract { margin: 11px 0 12px; font-size: 14px; line-height: 1.75; color: #536668; overflow-wrap: anywhere; }
+    .project-link { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; text-decoration: none; padding: 2px 0; overflow-wrap: anywhere; max-width: 100%; }
+    .project-link:hover { text-decoration: underline; }
+    .project-link svg { width: 12px; height: 12px; flex: 0 0 auto; }
+    .state { padding: 45px 0 50px; text-align: center; border-bottom: 1px solid var(--line); }
+    .state h2 { margin: 0 0 9px; font: normal 25px/1.25 var(--serif); }
+    .state p { color: var(--muted); margin: 8px auto 18px; max-width: 470px; font-size: 14px; }
+    .button { display: inline-block; color: var(--accent-deep); background: var(--wash); border: 1px solid #c4d9cf; border-radius: 5px; padding: 8px 15px; font-size: 14px; }
+    .button:hover { background: #e9f1ec; }
+    .loading-line { width: 58px; height: 2px; margin: 0 auto 18px; background: var(--accent); animation: breathe 1.6s ease-in-out infinite; }
+    @keyframes breathe { 50% { opacity: .25; transform: scaleX(.5); } }
+    .footer { padding: 20px 0 0; color: var(--muted); font-size: 12px; }
+    .footer-top { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+    .footer-top p, .date-note { margin: 0; }
+    .source-link { text-decoration-thickness: 1px; }
+    .refresh { border: 0; background: none; color: var(--accent-deep); padding: 5px 0; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+    .refresh:hover { text-decoration: underline; text-underline-offset: .22em; }
+    .refresh svg { width: 13px; height: 13px; }
+    .refresh:disabled { opacity: .55; cursor: wait; text-decoration: none; }
+    .date-note { margin-top: 9px; line-height: 1.65; max-width: 760px; }
+    .load-status { min-height: 1.6em; margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+    .embed-mode .page-header { display: none; }
+    .embed-mode .catalogue { padding-top: 18px; }
+    @media (min-width: 1000px) { .project-abstract { max-width: 790px; } }
+    @media (max-width: 620px) {
+      .catalogue { padding: 26px 22px 22px; }
+      .masthead { gap: 10px; margin-bottom: 21px; }
+      .masthead-line { width: 19px; }
+      .masthead-caption { font-size: 12px; }
+      .intro { margin: 14px 0 23px; font-size: 14px; }
+      .toolbar { flex-wrap: wrap; gap: 11px; margin-bottom: 15px; }
+      .search { flex-basis: 100%; }
+      .sort-control { flex: 1; }
+      .sort-control label { min-width: 31px; }
+      .sort-control select { flex: 1; height: 43px; }
+      .project article { grid-template-columns: 1fr; gap: 5px; padding: 21px 0 23px; }
+      .project-year { padding: 0; font-size: 12px; }
+      .project h2 { font-size: 23px; }
+      .project-abstract { margin-top: 10px; font-size: 14px; line-height: 1.7; }
+      .year-key { font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .loading-line { animation: none; } }
+    @media print {
+      .toolbar, .refresh, .load-status { display: none !important; }
+      .catalogue { max-width: none; padding: 0; }
+      .project { break-inside: avoid; }
+      .project article { padding: 17px 0; }
+      .project-link { color: #333; }
+    }
+  </style>
+</head>
+<body>
+  <main class="catalogue" id="catalogue">
+    <header class="page-header">
+      <div class="masthead">
+        <span class="wordmark">HOM</span>
+        <span class="masthead-line" aria-hidden="true"></span>
+        <span class="masthead-caption">Hydrologie des médias</span>
+      </div>
+      <h1>Projects &amp; initiatives</h1>
+      <p class="intro">A survey of projects connecting water, research, art and public engagement.</p>
+    </header>
+
+    <div class="toolbar" id="toolbar" hidden>
+      <div class="search" role="search">
+        <label class="sr-only" for="search">Search projects, descriptions or years</label>
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        <input id="search" type="search" placeholder="Search projects, ideas, years…" autocomplete="off" spellcheck="false" aria-controls="projects">
+        <button id="clear-search" class="clear-search" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+      </div>
+      <div class="sort-control">
+        <label for="sort">Sort</label>
+        <select id="sort" aria-controls="projects">
+          <option value="sheet">Survey order</option>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="title">Title A–Z</option>
+        </select>
+      </div>
+    </div>
+
+    <section aria-label="Project catalogue" id="results" aria-busy="true">
+      <div class="results-bar">
+        <p class="count" id="count" role="status" aria-live="polite" aria-atomic="true">Loading projects…</p>
+        <p class="year-key">Year shown: start year</p>
+      </div>
+      <div class="state" id="loading">
+        <div class="loading-line" aria-hidden="true"></div>
+        <p>Opening the catalogue…</p>
+      </div>
+      <ol class="project-list" id="projects" hidden></ol>
+      <div class="state" id="empty" hidden>
+        <h2 id="empty-title">No matching projects</h2>
+        <p id="empty-description">Try a broader term, a project name or a start year.</p>
+        <button class="button" id="reset" type="button">Clear search</button>
+      </div>
+      <div class="state" id="error" role="alert" hidden>
+        <h2>The catalogue could not be loaded</h2>
+        <p>Please try again, or open the source sheet using the link below.</p>
+        <button class="button" id="retry" type="button">Try again</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="footer-top">
+        <p>Source: <a class="source-link" id="source-link" href="https://docs.google.com/spreadsheets/d/1rrClvu7xvm0Bz_POa7KmGMe4vzeyEdyMNyunJpbvm5o/edit?gid=1789009911#gid=1789009911" target="_blank" rel="noopener noreferrer">HOM database<span class="sr-only"> (opens in a new tab)</span></a></p>
+        <button class="refresh" id="refresh" type="button" disabled><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M16.5 9a6.5 6.5 0 1 0-1.7 5.4M16.5 4v5H12"/></svg><span id="refresh-label">Loading…</span></button>
+      </div>
+      <p class="date-note">Start years refer to the initiative, event or resource listed. “c.” indicates an approximate year. Date sources and explanations are available in the sheet.</p>
+      <p class="load-status" id="load-status" aria-live="polite"></p>
+    </footer>
+    <noscript><style>#loading, #refresh, .results-bar { display: none; }</style><p>This catalogue needs JavaScript to read the latest projects. Please open the HOM database using the source link above.</p></noscript>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const CONFIG = Object.freeze({
+        spreadsheetId: '1rrClvu7xvm0Bz_POa7KmGMe4vzeyEdyMNyunJpbvm5o',
+        gid: '1789009911',
+        range: 'A:E',
+        timeout: 18000
+      });
+      const $ = id => document.getElementById(id);
+      const ui = {
+        search: $('search'), sort: $('sort'), clear: $('clear-search'),
+        toolbar: $('toolbar'), list: $('projects'), count: $('count'),
+        results: $('results'), loading: $('loading'), empty: $('empty'),
+        emptyTitle: $('empty-title'), emptyDescription: $('empty-description'),
+        reset: $('reset'), error: $('error'), retry: $('retry'),
+        refresh: $('refresh'), refreshLabel: $('refresh-label'), status: $('load-status')
+      };
+      let projects = [];
+      let requestNumber = 0;
+      let isLoading = false;
+      const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+      const params = new URLSearchParams(window.location.search);
+      const permittedSorts = new Set(['sheet', 'newest', 'oldest', 'title']);
+      ui.search.value = params.get('q') || '';
+      ui.sort.value = permittedSorts.has(params.get('sort')) ? params.get('sort') : 'sheet';
+      if (params.get('embed') === '1') {
+        document.body.classList.add('embed-mode');
+        $('catalogue').setAttribute('aria-label', 'HOM projects and initiatives');
+      }
+      const sheetUrl = `https://docs.google.com/spreadsheets/d/${CONFIG.spreadsheetId}/edit?gid=${CONFIG.gid}#gid=${CONFIG.gid}`;
+      $('source-link').href = sheetUrl;
+
+      function normalize(value) {
+        return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      }
+      function cellText(cell) {
+        return String(cell?.f ?? cell?.v ?? '').trim();
+      }
+      function safeUrl(value) {
+        try {
+          const url = new URL(value);
+          return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url : null;
+        } catch { return null; }
+      }
+      function readProjects(response) {
+        if (response?.status !== 'ok' || !Array.isArray(response.table?.cols) || !Array.isArray(response.table?.rows)) {
+          throw new Error('The source did not return a project table.');
+        }
+        const columns = response.table.cols;
+        const column = names => columns.findIndex(col => names.includes(normalize(col.label).replace(/\s+/g, ' ').trim()));
+        const index = {
+          title: column(['title', 'project', 'project title']),
+          abstract: column(['abstract', 'description', 'summary']),
+          link: column(['link', 'url', 'website']),
+          year: column(['start year', 'year', 'year of start'])
+        };
+        if (Object.values(index).some(value => value < 0)) throw new Error('The source headers have changed.');
+        return response.table.rows.map((row, position) => {
+          const cells = row.c || [];
+          const title = cellText(cells[index.title]);
+          if (!title) return null;
+          const abstract = cellText(cells[index.abstract]);
+          const url = safeUrl(cells[index.link]?.v ?? cellText(cells[index.link]));
+          const year = cellText(cells[index.year]);
+          const rawYear = cells[index.year]?.v;
+          const match = String(rawYear ?? year).match(/\b\d{4}\b/);
+          const yearNumber = typeof rawYear === 'number' && Number.isFinite(rawYear) ? rawYear : match ? Number(match[0]) : null;
+          return { title, abstract, url, year, yearNumber, position,
+            searchable: normalize([title, abstract, year, url?.hostname || ''].join(' ')) };
+        }).filter(Boolean);
+      }
+      function element(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+      function setExternalLink(anchor, url) {
+        anchor.href = url.href;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+      }
+      function arrowIcon() {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 16 16');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.3');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M4 12 12 4M4 4h8v8');
+        svg.append(path);
+        return svg;
+      }
+      function projectElement(project) {
+        const item = element('li', 'project');
+        const article = element('article');
+        const year = element('div', 'project-year', project.year || 'Undated');
+        year.setAttribute('aria-label', project.year ? `Start year: ${project.year}` : 'Start year not recorded');
+        const content = element('div', 'project-content');
+        const title = element('h2');
+        if (project.url) {
+          const link = element('a', 'project-title', project.title);
+          setExternalLink(link, project.url);
+          link.append(element('span', 'sr-only', ' (opens in a new tab)'));
+          title.append(link);
+        } else { title.textContent = project.title; }
+        content.append(title);
+        if (project.abstract) content.append(element('p', 'project-abstract', project.abstract));
+        if (project.url) {
+          const link = element('a', 'project-link');
+          setExternalLink(link, project.url);
+          link.append(element('span', '', project.url.hostname.replace(/^www\./, '')), arrowIcon());
+          link.setAttribute('aria-label', `Visit ${project.title} (opens in a new tab)`);
+          content.append(link);
+        }
+        article.append(year, content);
+        item.append(article);
+        return item;
+      }
+      function render() {
+        const terms = normalize(ui.search.value).trim().split(/\s+/).filter(Boolean);
+        const visible = projects.filter(project => terms.every(term => project.searchable.includes(term)));
+        const mode = ui.sort.value;
+        visible.sort((a, b) => {
+          if (mode === 'title') return collator.compare(a.title, b.title) || a.position - b.position;
+          if (mode === 'newest' || mode === 'oldest') {
+            if (a.yearNumber === null && b.yearNumber !== null) return 1;
+            if (b.yearNumber === null && a.yearNumber !== null) return -1;
+            if (a.yearNumber !== b.yearNumber) return mode === 'oldest' ? a.yearNumber - b.yearNumber : b.yearNumber - a.yearNumber;
+          }
+          return a.position - b.position;
+        });
+        const fragment = document.createDocumentFragment();
+        visible.forEach(project => fragment.append(projectElement(project)));
+        ui.list.replaceChildren(fragment);
+        ui.list.hidden = visible.length === 0;
+        ui.empty.hidden = visible.length !== 0;
+        ui.clear.hidden = ui.search.value.length === 0;
+        ui.count.textContent = terms.length
+          ? `${visible.length} of ${projects.length} projects`
+          : `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`;
+        ui.emptyTitle.textContent = projects.length ? 'No matching projects' : 'The survey is taking shape';
+        ui.emptyDescription.textContent = projects.length ? 'Try a broader term, a project name or a start year.' : 'Projects will appear here as they are added to the source sheet.';
+        ui.reset.hidden = !projects.length;
+      }
+      function clearSearch() {
+        ui.search.value = '';
+        render();
+        ui.search.focus();
+      }
+      function loadProjects() {
+        if (isLoading) return;
+        isLoading = true;
+        const requestId = ++requestNumber;
+        const callback = `homProjects_${Date.now()}_${requestId}`;
+        const script = document.createElement('script');
+        let settled = false;
+        let timer;
+        ui.refresh.disabled = true;
+        ui.retry.disabled = true;
+        ui.refreshLabel.textContent = 'Loading…';
+        ui.results.setAttribute('aria-busy', 'true');
+        ui.error.hidden = true;
+        ui.status.textContent = '';
+        if (!projects.length) {
+          ui.loading.hidden = false;
+          ui.empty.hidden = true;
+          ui.count.textContent = 'Loading projects…';
+        }
+        function finish(error, data) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          script.remove();
+          // A late response after a timeout must not replace the current results.
+          window[callback] = () => {};
+          setTimeout(() => { delete window[callback]; }, 60000);
+          isLoading = false;
+          ui.refresh.disabled = false;
+          ui.retry.disabled = false;
+          ui.refreshLabel.textContent = 'Refresh';
+          ui.results.setAttribute('aria-busy', 'false');
+          ui.loading.hidden = true;
+          if (error) {
+            if (projects.length) {
+              ui.status.textContent = 'Refresh unavailable. Showing the projects loaded earlier in this visit.';
+            } else {
+              ui.error.hidden = false;
+              ui.toolbar.hidden = true;
+              ui.list.hidden = true;
+              ui.count.textContent = 'Catalogue unavailable';
+            }
+            return;
+          }
+          projects = data;
+          ui.toolbar.hidden = false;
+          render();
+          ui.status.textContent = 'Latest available data loaded from the sheet.';
+        }
+        window[callback] = response => {
+          if (settled) return;
+          try { finish(null, readProjects(response)); }
+          catch (error) { finish(error); }
+        };
+        script.onerror = () => finish(new Error('Unable to reach the source.'));
+        const url = new URL(`https://docs.google.com/spreadsheets/d/${CONFIG.spreadsheetId}/gviz/tq`);
+        url.searchParams.set('gid', CONFIG.gid);
+        url.searchParams.set('headers', '1');
+        url.searchParams.set('range', CONFIG.range);
+        url.searchParams.set('tqx', `out:json;responseHandler:${callback}`);
+        // A unique request asks for a fresh response; Google may still cache data briefly.
+        url.searchParams.set('_', String(Date.now()));
+        script.src = url.href;
+        script.async = true;
+        script.referrerPolicy = 'no-referrer';
+        timer = setTimeout(() => finish(new Error('The data request timed out.')), CONFIG.timeout);
+        document.head.append(script);
+      }
+      ui.search.addEventListener('input', render);
+      ui.search.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { event.preventDefault(); clearSearch(); }
+      });
+      ui.clear.addEventListener('click', clearSearch);
+      ui.reset.addEventListener('click', clearSearch);
+      ui.sort.addEventListener('change', render);
+      ui.retry.addEventListener('click', loadProjects);
+      ui.refresh.addEventListener('click', loadProjects);
+      loadProjects();
+    })();
+  </script>
+</body>
+</html>
